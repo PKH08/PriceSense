@@ -1,0 +1,4 @@
+data/
+prices.db
+*.log
+__pycache__/
