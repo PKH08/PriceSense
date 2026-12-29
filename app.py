@@ -1,16 +1,40 @@
 """Phase 5 dashboard. Run with:  streamlit run app.py"""
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 import pandas as pd
 import streamlit as st
 from chatbot import advice, reply
 
-DB = Path(__file__).parent / "prices.db"
+ROOT = Path(__file__).parent
+DB = ROOT / "prices.db"
+DATA = ROOT / "data"
 st.title("PriceSense")
 st.caption("Simulated data")
 if not DB.exists():
-    st.error("prices.db not found. Run etl.py, forecast.py and expert.py first.")
-    st.stop()
+    if not DATA.exists():
+        setup = subprocess.run(
+            [sys.executable, str(ROOT / "phase1_data_setup.py"), "setup"],
+            capture_output=True,
+            text=True,
+        )
+        if setup.returncode:
+            st.error(f"Could not create simulated data: {setup.stderr.strip() or setup.stdout.strip()}")
+            st.stop()
+    required = [DATA / "products.csv", DATA / "incoming"]
+    if not all(path.exists() for path in required):
+        st.error("Simulated data is incomplete. Run python phase1_data_setup.py setup.")
+        st.stop()
+    pipeline = subprocess.run(
+        [sys.executable, str(ROOT / "run_pipeline.py")],
+        capture_output=True,
+        text=True,
+    )
+    if pipeline.returncode:
+        st.error(f"Could not create prices.db: {pipeline.stderr.strip() or pipeline.stdout.strip()}")
+        st.stop()
+    st.rerun()
 con = sqlite3.connect(DB)
 
 products = dict(con.execute("SELECT name, id FROM products").fetchall())
